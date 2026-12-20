@@ -1,6 +1,6 @@
 # The P vs. NP Paradox
 
-This is an explorable about the P vs. NP problem, which uses sudoku to explain it. You start by solving some boards yourself, and they get bigger as you go. Then you watch a computer try to solve them. At the end, the page explains what this has to do with the security of your bank account.
+This explorable uses sudoku to explain the P vs. NP problem. You solve a few boards of increasing size yourself and then watch a computer attempt them, which shows how much harder it is to solve a puzzle than to check an answer. The page finishes by explaining why the security of your bank account depends on that difference.
 
 It is written in HTML, CSS and JavaScript.
 
