@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The P vs. NP Paradox</title>
+<style>
+* { box-sizing:border-box; }
+body { margin:0; background:#f6f0e1; color:#2e2a22; font:19px/1.7 Georgia, serif; }
+#page { max-width:640px; margin:0 auto; padding:0 22px 140px; }
+h1 { font-size:clamp(32px, 7vw, 46px); line-height:1.15; text-align:center; margin:80px 0 6px; }
+.sub { text-align:center; font-style:italic; color:#a84d18; margin:0 0 48px; }
+h2 { color:#a84d18; font-size:25px; line-height:1.3; margin:80px 0 20px; }
+p { margin:0 0 20px; }
+ul { padding-left:22px; margin:0 0 20px; }
+li { margin-bottom:12px; }
+a { color:#a84d18; }
+.big { font-size:24px; text-align:center; margin:36px 0; }
+
+button { font:600 15px system-ui, sans-serif; background:#fffdf7; color:#2e2a22; border:1px solid #cfc3a7; border-radius:9px; padding:9px 16px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:#a84d18; }
+button:disabled { opacity:.4; cursor:default; }
+button.main { background:#a84d18; border-color:#a84d18; color:#fff; }
+
+/* widths */
+.card { width:94vw; max-width:900px; position:relative; left:50%; transform:translateX(-50%); margin:32px 0; padding:18px; background:#fcf8ec; border:1px solid #ddd2b8; border-radius:16px; }
+.tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; padding-bottom:14px; border-bottom:1px solid #e6dcc4; }
+.tabs button { border-radius:30px; padding:6px 14px; }
+.tabs button.on { background:#2e2a22; border-color:#2e2a22; color:#fcf8ec; }
+/* side by side view */
+.cols { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:24px; padding-top:18px; }
+.scroller { max-width:100%; overflow:auto; padding:2px; }
+.side { flex:1 1 230px; max-width:320px; text-align:center; }
+#pad { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+#pad button { min-width:42px; padding:7px; }
+.actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+.actions .main { grid-column:1 / -1; }
+#msg, #msg2 { font:16px/1.5 system-ui, sans-serif; min-height:26px; margin-top:14px; color:#1d5c80; }
+
+.board { display:grid; width:max-content; border:2px solid #2e2a22; }
+.board button, .board div { padding:0; border-radius:0; border:0; border-right:1px solid #d5cab0; border-bottom:1px solid #d5cab0; background:#fffdf7; color:#1d5c80; font:600 15px system-ui, sans-serif; display:flex; align-items:center; justify-content:center; }
+.board .given { background:#ece2c8; color:#2e2a22; }
+.board .rt { border-right:2px solid #2e2a22; }
+.board .bt { border-bottom:2px solid #2e2a22; }
+.board button.sel { outline:3px solid #a84d18; outline-offset:-3px; }
+.board button.bad { background:#f3c1b5; }
+.board button.yay { background:#cfe6c4; }
+
+.side .actions .main:only-child { grid-column:1 / -1; }
+#counter { display:flex; justify-content:space-around; font:13px system-ui, sans-serif; color:#776f5f; margin-top:16px; }
+#counter b { display:block; font-size:22px; color:#2e2a22; font-variant-numeric:tabular-nums; }
+#slider { width:100%; accent-color:#a84d18; }
+#sizes { text-align:center; background:#fcf8ec; border:1px solid #ddd2b8; border-radius:12px; padding:14px; }
+canvas { display:block; width:100%; background:#fffdf7; border:1px solid #ddd2b8; border-radius:10px; margin-top:10px; }
+.note { color:#776f5f; font:13px/1.4 system-ui, sans-serif; margin:6px 0 0; }
+#sizes p { margin:12px 0 0; }
+#sizes .note { font-size:15px; }
+@media (max-width:600px) {
+  #page { padding:0 16px 100px; }
+  .card { width:96vw; padding:12px 4px; }
+}
+@media (min-width:700px) {
+  .card { max-width:960px; }
+  .cols { flex-wrap:nowrap; }
+  .side { flex:0 0 240px; }
+}
+</style>
+</head>
+<body>
+<div id="page">
+
+<h1>The P vs. NP Paradox</h1>
+<p>There is a question in computer science that nobody has managed to answer, and there is a million dollar prize for whoever does. Sudoku turns out to be a good way of understanding it, so we will start by playing some and get to the question afterwards.</p>
+
+<h2>Solve some sudoku</h2>
+<p>The usual rules apply, so every row, column and box needs to contain each number exactly once. Start with a small board and move up to bigger ones until you get stuck. When you do, you can press <b>show answer</b> and then press <b>check</b> to see that the answer is correct.</p>
+
+<div class="card">
+  <div id="levels" class="tabs"></div>
+  <div class="cols">
+    <div class="scroller"><div id="board" class="board"></div></div>
+    <div class="side">
+      <div id="pad"></div>
+      <div class="actions">
+        <button id="check" class="main">check</button>
+        <button id="giveup">show answer</button>
+        <button id="reset">start over</button>
+        <button id="next" class="main">bigger board →</button>
+      </div>
+      <div id="msg"></div>
+    </div>
+  </div>
+</div>
+
+<h2>Checking and solving</h2>
+<p>When you press <b>check</b> on a finished board, the result comes back right away, even on the 25×25. All the page has to do is go through each row, column and box once and look for repeats.</p>
+<p>Filling the board in takes much more work. You might put a 7 in a square because it seems to fit, carry on for another twenty moves, and only then find out that the 7 was wrong. At that point you have to erase everything since then and try something else.</p>
+
+<h2>Letting a computer try</h2>
+<p>A computer solves sudoku in much the same way you do. It guesses a number, carries on until it gets stuck, then goes back and guesses differently. You can watch it do that here, starting with the hard 9×9 and moving up in size.</p>
+
+<div class="card">
+  <div id="rlevels" class="tabs"></div>
+  <div class="cols">
+    <div class="scroller"><div id="rboard" class="board"></div></div>
+    <div class="side">
+      <div class="actions">
+        <button id="go" class="main">solve it</button>
+      </div>
+      <div id="counter">
+        <div><b id="nguess">0</b>guesses</div>
+              <div><b id="secs">0.0</b>seconds</div>
+      </div>
+      <div id="msg2"></div>
+      <canvas id="graph" width="600" height="300"></canvas>
+      <p class="note">This graph shows how much of the board is filled over time. The dips are when the computer goes back.</p>
+    </div>
+  </div>
+</div>
+
+<p>You can try the 25×25 as well, although it will probably run for much longer than you are willing to wait.</p>
+
+<h2>Why not just try everything?</h2>
+<p>Since computers are so fast, it seems like they could simply try every possible way of filling in the empty squares and check each one. Each guess and check is next to nothing, but the number of attempts is enormous, because every extra empty square multiplies the total again.</p>
+<p>You can drag the slider to change the size of the board, assuming half of its squares start out empty. A number like 10<sup>38</sup> means a 1 followed by 38 zeros.</p>
+<input type="range" id="slider" min="2" max="10" value="3" aria-label="board size">
+<div id="sizes"></div>
+<p>The computer above managed the 9×9 because it never bothers with a number that already clashes with another one, which rules out most of those attempts at once. That helps a great deal, but the amount of work still grows extremely quickly as the boards get bigger, and nobody knows a method that avoids this.</p>
+
+<h2>So what are P and NP?</h2>
+<p>Computer scientists care a lot about how the amount of work grows as a problem gets bigger. If it grows gently, as it does when checking a sudoku, they call it quick. If it grows the way trying every possibility does, then beyond a certain size no computer will ever finish.</p>
+<p><b>P</b> is the name for problems where a computer can find the answer quickly, such as putting a list of names in alphabetical order. <b>NP</b> is the name for problems where a computer can at least check an answer quickly. Sorting belongs to both groups. Sudoku belongs to NP, but nobody knows a quick way of solving it that keeps working as the boards grow.</p>
+<p>The question is whether every problem that is quick to check is also quick to solve. If the answer is yes, then P = NP, and if the answer is no, then P ≠ NP.</p>
+<p>Sudoku is especially useful here because it is one of the problems known as <b>NP-complete</b>, which means that any problem in NP can be rewritten as a very large sudoku. If someone found a quick way to solve sudoku of any size, they would have a quick way to solve all of the others too.</p>
+
+<h2>Why sudoku?</h2>
+<p>When your phone talks to your bank, or a government sends a secret message, the message is scrambled so that only someone with the right key can read it. It is quick to test whether a particular key works, but finding the right key without being told is practically impossible. This is the same situation you were in with the sudoku.</p>
+<p>The connection goes further than a comparison, because if someone is trying to find the key, it can be converted into a very large sudoku. Some of its squares are already filled in, and they are chosen so that the completed grid contains the key. Setting up the grid is quick, and the only difficult part is solving it.</p>
+<p>This means that a fast sudoku solver could be used to work out the key and read the messages. The same solver would also make it much easier to plan delivery routes, draw up school timetables and design computer chips.</p>
+
+<h2>The paradox</h2>
+<p>Banks, crypto wallets and government communications all depend on P ≠ NP being true, because their secrets are only safe if answers are easy to check but hard to find. The strange part is that nobody has ever proved this, even though so much of the world is built on it.</p>
+<p>The difficulty comes from what a proof would need. To show that P = NP, it would be enough to find one fast way of solving sudoku of any size. To show that P ≠ NP, someone has to show that every possible method fails, including all the methods that nobody has thought of yet. Those cannot be tested one at a time, so it takes a single argument that covers all of them, and so far nobody has found one.</p>
+<p>This doesn't mean that civilised society is one algorithm away from doom though. Most experts believe that P ≠ NP, and in a 2019 poll of researchers 88% of those who answered said so. What's actually still left is the mathematical proof.</p>
+<p>The $1,000,000 prize will go to whoever settles the question in either direction. And if you ever DO solve it, you owe me a pizza for explaining the concept!</p>
+
+<h2>Further reading</h2>
+<p>This page is an overview meant to get the main idea across. The real subject is a lot more mathematical, with precise definitions of what a computer is and what counts as quick, and I have simplified or skipped much of that. These are good places to go next.</p>
+<ul>
+  <li><a href="https://www.claymath.org/millennium/p-vs-np/">The Clay Mathematics Institute's page on P vs NP</a>. A short description from the people offering the prize.</li>
+  <li><a href="https://courses.cs.duke.edu/fall20/compsci590.7/CACM-Fortnow.pdf">The Status of the P versus NP Problem, by Lance Fortnow</a>. A readable article on why the question matters and what has been tried.</li>
+  <li><a href="https://www.scottaaronson.com/papers/pnp.pdf">P =? NP, by Scott Aaronson</a>. A long and much more technical survey, for when you want the actual mathematics.</li>
+</ul>
+</div>
+<script>
+// board storage
+var LV = [
+  ["4×4", 4, 8],
+  ["9×9 easy", 9, 36],
+  ["9×9 hard", 9, "800000000003600000070090200050007000000045700000100030001000068008500010090000400"],
+  ["16×16", 16, "00g000200c50001b80027b3160000cd0d0c0g000073000090b00cf500000eg40082g00004ecf000d00e020g6d07000019000007b020000f00007e0c00300g0000e0d604g0b07090070b1f0dc098000g0020400800fd00b75a00800170000dfce0a80070304fe0d0037000c000002f0000cd040007193680ae000806200009130",
+    "f3gead289c54761b84927b316aeg5cdfd1c5g6e4f73b82a96b7acf59182deg43182g39a54ecfb76dbfe324g6d578ca91965cd87ba2g13ef44da7e1cfb369g528cefd634g5b17a98275b1f2dce98a43g6g2649e8a3fdc1b75a938b5172g46dfce5a861793g4fe2dbc37195cbd86a2f4eg2cdb4gfe7193685aeg4f8a62cdb59137", 17000],
+  ["20×20", 20, "0000a000204003c00i00c40bh0d0ij0a7k00805e0i00j070g02500e000h00008030c0hij019k7g0000g6d20f570804309j013h0c8i010b0d00k00000f5000403h000901000dk1j00b0000d5002f000837k000008f0340000a00000eh2000040000d60kg700cj49000i0g06700f0000000007kg02h00cj00ba0d007056ke048h0i000jc0000g091602050000h5070000he0c0i000g90a0084000jc3000da02000000095f2060e000j0b0i4800ej0i0c00k0g0f70027500h000e000000009000j00ak00070f5000800",
+    "g6k7af8e254hb3c91ijdc43bh1d9ijga7k6f825e9i1djk76ga258fe4b3hce2f853bc4hijd19k7ga6kag6d2ef57h8c43i9jb13h4c8i91jbadegk2657ff52e7463h8jb9i1gcadk1ji9bgckad5762fe4h837k65geh8f234jcbda1i98feh2cjb341ia9d65kg7b3cj49ad1ikg567hef28id9a1657kgf2he8cj43ba9dg37256ke148hbicfjjcbif8ga916k2753de4h51726d4hefc3ibj8g9kahe84kbijc39fgda72615dgak95f2768e1h4j3bci48h1ej3ibcd9kag5f762275fch148eb63jiakd9g6bj3iakgd97cf521h8e4", 68000],
+  ["25×25", 25, 360]
+];
+var cur, sz;
+var orig, grid, sol;       
+var rcur, rorig, rgrid;    
+var sq = [], rsq = [];
+var sel = -1;
+var raf = null;   
+var gaveup = false;
+var buf = "", tlast = 0;
+
+function $(id) { return document.getElementById(id); }
+
+function shuf(list) {
+  for (var i = list.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+  }
+  return list;
+}
+
+function rng(k) {
+  var a = [];
+  for (var i = 0; i < k; i++) a.push(i);
+  return a;
+}
+
+function shape(n) {
+  var bh = Math.floor(Math.sqrt(n));
+  return [bh, n / bh];
+}
+
+function nbrs(i, n) {
+  var [bh, bw] = shape(n), r = Math.floor(i / n), c = i % n, out = [];
+  for (var j = 0; j < n * n; j++) {
+    var r2 = Math.floor(j / n), c2 = j % n;
+    var sameBox = Math.floor(r / bh) == Math.floor(r2 / bh) && Math.floor(c / bw) == Math.floor(c2 / bw);
+    if (j != i && (r == r2 || c == c2 || sameBox)) out.push(j);
+  }
+  return out;
+}
+
+// puzzle maker
+function gen(num) {
+  var n = LV[num][1], [bh, bw] = shape(n), left = LV[num][2];
+  if (typeof left == "string") {
+    var unpack = s => s.split("").map(c => parseInt(c, 36));
+    var p = unpack(left), full;
+    if (LV[num][3]) full = unpack(LV[num][3]);
+    else {
+      full = p.slice();
+      var it = solve(full);
+      while (!it.next().done) {}
+    }
+    return { orig: p, sol: full };
+  }
+  var rows = [], cols = [];
+  shuf(rng(bw)).forEach(band => shuf(rng(bh)).forEach(k => rows.push(band * bh + k)));
+  shuf(rng(bh)).forEach(band => shuf(rng(bw)).forEach(k => cols.push(band * bw + k)));
+  var perm = shuf(rng(n));
+  var ans = [];
+  for (var r of rows)
+    for (var c of cols)
+      ans.push(perm[(bw * (r % bh) + Math.floor(r / bh) + c) % n] + 1);
+
+  var puz = ans.slice();
+  var order = shuf(rng(n * n));
+  for (var i = 0; i < order.length && left > 0; i++) {
+    var at = order[i], was = puz[at];
+    puz[at] = 0;
+    if (n <= 9) {
+      var other = false;
+      for (var v = 1; v <= n && !other; v++) {
+        if (v == was || nbrs(at, n).some(j => puz[j] == v)) continue;
+        var test = puz.slice();
+        test[at] = v;
+        var s = solve(test);
+        var step = s.next();
+        while (!step.done) step = s.next();
+        other = step.value;
+      }
+      if (other) { puz[at] = was; continue; }
+    }
+    left--;
+  }
+  return { orig: puz, sol: ans };
+}
+
+// solver's backtrack
+function* solve(g, st = {}) {
+  var n = Math.sqrt(g.length);
+  var near = rng(n * n).map(i => nbrs(i, n));
+  var stack = [];
+  var tk = 0;
+  st.tries = 0; st.dp = 0;
+  while (true) {
+    var bi = -1, cand = null;
+    for (var i = 0; i < n * n; i++) {
+      if (g[i]) continue;
+      var used = 0;
+      for (var j of near[i]) used |= 1 << g[j];
+      var opts = [];
+      for (var v = 1; v <= n; v++) if (!(used & (1 << v))) opts.push(v);
+      if (bi == -1 || opts.length < cand.length) {
+        bi = i; cand = opts;
+        if (opts.length < 2) break; 
+      }
+    }
+    if (bi == -1) return true; 
+    stack.push([bi, cand]);
+    while (true) {
+      var top = stack[stack.length - 1];
+      g[top[0]] = 0;
+      if (top[1].length) {
+        g[top[0]] = top[1].shift();
+        st.tries++;
+        break;
+      }
+      stack.pop();
+      if (!stack.length) return false;
+    }
+    st.dp = stack.length;
+    tk++;
+    if (tk % 50 == 0) yield;
+  }
+}
+
+// drawing the board
+function build(el, puz, tag) {
+  var n = Math.sqrt(puz.length), [bh, bw] = shape(n);
+  var tall = Math.floor((window.innerHeight - 170) / n);
+  tall = Math.max(20, Math.min(tall, n == 4 ? 62 : n == 9 ? 40 : 32));
+  var wide = window.innerWidth >= 700;
+  var room = el.closest(".cols").clientWidth - (wide ? 272 : 8);
+  var px = Math.min(tall, Math.floor(room / n));
+  el.innerHTML = "";
+  el.style.gridTemplateColumns = "repeat(" + n + ", " + px + "px)";
+  return puz.map((v, i) => {
+    var d = document.createElement(tag);
+    d.style.height = px + "px";
+    d.style.fontSize = Math.max(7, px / 2) + "px";
+    if (v) d.classList.add("given");
+    if (i % n % bw == bw - 1 && i % n != n - 1) d.classList.add("rt");
+    if (Math.floor(i / n) % bh == bh - 1 && i < n * n - n) d.classList.add("bt");
+    d.textContent = v || "";
+    el.appendChild(d);
+    return d;
+  });
+}
+
+function newGame(num) {
+  cur = num;
+  var made = gen(cur);
+  orig = made.orig;
+  sol = made.sol;
+  sz = LV[cur][1];
+  grid = orig.slice();
+  gaveup = false;
+  sel = -1;
+
+  sq = build($("board"), orig, "button");
+  sq.forEach((s, i) => s.onclick = s.onfocus = () => clk(i));
+
+  $("pad").innerHTML = "";
+  for (let v = 1; v <= sz + 1; v++) {
+    var btn = document.createElement("button");
+    btn.textContent = v > sz ? "erase" : v;
+    btn.onclick = () => {
+      setNum(v > sz ? 0 : v);
+      if (sel >= 0) sq[sel].focus();  
+    };
+    $("pad").appendChild(btn);
+  }
+
+  for (var k = 0; k < LV.length; k++) $("levels").children[k].className = k == cur ? "on" : "";
+  $("next").disabled = cur == LV.length - 1;
+  msg(orig.filter(x => x == 0).length + " empty squares to fill.");
+}
+
+function paint() {
+  for (var i = 0; i < sq.length; i++) sq[i].textContent = grid[i] || "";
+}
+
+function msg(text) { $("msg").textContent = text; }
+
+function unmark() {
+  sq.forEach(s => s.classList.remove("bad", "yay"));
+}
+
+function clk(i) {
+  if (sel >= 0) sq[sel].classList.remove("sel");
+  sel = i;
+  buf = "";
+  sq[i].classList.add("sel");
+}
+
+function setNum(v) {
+  if (sel < 0 || orig[sel]) return;
+  unmark();
+  msg("");
+  grid[sel] = v;
+  paint();
+}
+
+document.onkeydown = function (e) {
+  if (sel < 0 || !sq.includes(e.target)) return;
+  var move = 0;
+  if (e.key == "ArrowLeft") move = -1;
+  if (e.key == "ArrowRight") move = 1;
+  if (e.key == "ArrowUp") move = -sz;
+  if (e.key == "ArrowDown") move = sz;
+  if (move) {
+    e.preventDefault();
+    if (sq[sel + move]) {
+      clk(sel + move);
+      sq[sel].focus();
+    }
+    return;
+  }
+  if (e.key == "Backspace" || e.key == "Delete") setNum(0);
+  if (e.key >= "0" && e.key <= "9") {
+    buf = Date.now() - tlast < 900 ? buf + e.key : e.key;
+    if (Number(buf) > sz) buf = e.key;
+    tlast = Date.now();
+    if (Number(buf) <= sz) setNum(Number(buf));
+  }
+};
+$("check").onclick = function () {
+  unmark();
+  var nbad = 0, nempty = 0;
+  for (var i = 0; i < sz * sz; i++) {
+    if (!grid[i]) { nempty++; continue; }
+    if (nbrs(i, sz).some(j => grid[j] == grid[i])) {
+      sq[i].classList.add("bad");
+      nbad++;
+    }
+  }
+  if (nbad) msg("Some numbers clash, and they are marked in red.");
+  else if (nempty) msg("Nothing clashes so far, and " + nempty + " squares are still empty.");
+  else {
+    sq.forEach(s => s.classList.add("yay"));
+    if (gaveup) msg("That answer is correct.");
+    else msg(cur < LV.length - 1 ? "You solved it, so try a bigger board." : "You solved the 25×25, which is impressive.");
+  }
+};
+
+$("giveup").onclick = function () {
+  unmark();
+  grid = sol.slice();
+  gaveup = true;
+  paint();
+  msg("Here is an answer, which you can now check.");
+};
+
+$("reset").onclick = function () {
+  unmark();
+  grid = orig.slice();
+  gaveup = false;
+  paint();
+  msg("The board has been cleared.");
+};
+
+$("next").onclick = () => newGame(cur + 1);
+
+/* computer side */
+
+function robotBoard(num) {
+  kill();
+  rcur = num;
+  rorig = gen(num).orig;
+  rgrid = rorig.slice();
+  rsq = build($("rboard"), rorig, "div");
+  for (var k = 2; k < LV.length; k++) $("rlevels").children[k - 2].className = k == rcur ? "on" : "";
+  $("nguess").textContent = "0";
+  $("secs").textContent = "0.0";
+  $("msg2").textContent = "";
+  graphIt([]);
+}
+
+$("go").onclick = function () {
+  if (raf) {
+    kill();
+    $("msg2").textContent = "stopped.";
+  } else robo();
+};
+
+
+function kill() {
+  if (!raf) return;
+  cancelAnimationFrame(raf);
+  raf = null;
+  $("go").textContent = "solve it";
+}
+
+function robo() {
+  kill();
+  var g = rorig.slice();
+  var st = {};
+  var s = solve(g, st);
+  var hist = [];
+  var skip = 1, frames = 0;
+  var t0 = Date.now();
+  var pace = LV[rcur][4]; 
+  $("go").textContent = "stop";
+  $("msg2").textContent = "working...";
+
+  function frame() {
+    var start = Date.now();
+    var step = s.next();
+    while (!step.done && frames > 120 && Date.now() - start < 12 &&
+           !(pace && st.tries > (Date.now() - t0) / 1000 * pace)) step = s.next();
+    frames++;
+    if (frames % skip == 0) hist.push(st.dp);
+    if (hist.length > 600) {
+      hist = hist.filter((x, i) => i % 2 == 0);
+      skip *= 2;
+    }
+    rgrid = g.slice();
+    rsq.forEach((d, i) => d.textContent = rgrid[i] || "");
+    $("nguess").textContent = st.tries.toLocaleString("en-US");
+    $("secs").textContent = ((Date.now() - t0) / 1000).toFixed(1);
+
+    graphIt(step.done && step.value ? hist.concat(rorig.filter(x => !x).length) : hist);
+
+    if (!step.done) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    kill();
+    $("msg2").textContent = step.value ? "solved it." : "no solution.";
+  }
+  raf = requestAnimationFrame(frame);
+}
+
+function graphIt(hist) {
+  var c = $("graph"), ctx = c.getContext("2d");
+  var max = rorig.filter(x => !x).length;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = "#a84d18";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (var i = 0; i < hist.length; i++) {
+    var x = i / Math.max(hist.length - 1, 1) * c.width;
+    var y = c.height - 10 - hist[i] / max * (c.height - 20);
+    if (i == 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  if (!hist.length) {
+    ctx.fillStyle = "#776f5f";
+    ctx.font = "30px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("the graph appears once it starts", c.width / 2, c.height / 2);
+  }
+}
+
+LV.forEach((l, i) => {
+  var b = document.createElement("button");
+  b.textContent = l[0];
+  b.onclick = () => newGame(i);
+  $("levels").appendChild(b);
+  if (i < 2) return;  // skip easy boards
+  var rb = document.createElement("button");
+  rb.textContent = l[0];
+  rb.onclick = () => robotBoard(i);
+  $("rlevels").appendChild(rb);
+});
+var compare = {
+  2: "That is about as unlikely as calling a coin toss correctly 16 times in a row.",
+  3: "A supercomputer trying a billion billion boards every second would need more than 300 times the age of the universe to get through them.",
+  4: "This is roughly the number of different orders in which 98 people could stand in a queue.",
+  5: "Picking the right one by luck is about as likely as winning the Powerball jackpot 51 times in a row.",
+  6: "It is like guessing a whole human gene, which is about 1,700 letters of DNA, without a single mistake.",
+  7: "It is like pressing piano keys at random and happening to play a particular piece of 1,000 notes perfectly.",
+  8: "It is like flipping a coin for every pixel of a 110 × 110 black and white picture and ending up with a photo of your face.",
+  9: "It is like scrambling 320 Rubik's cubes at random and finding that every one of them came out solved.",
+  10: "It is like guessing the exact colour of every pixel in a 37 × 37 app icon, with 16 million colours to choose from each time."
+};
+
+$("slider").oninput = function () {
+  var b = Number($("slider").value), k = b * b;
+  var blanks = Math.floor(k * k / 2);
+  var digs = Math.round(blanks * Math.log10(k));
+  var total = b == 2 ? Math.pow(k, blanks).toLocaleString("en-US") : "about 10<sup>" + digs.toLocaleString("en-US") + "</sup>";
+  $("sizes").innerHTML = "<b>" + k + " × " + k + " board, " + blanks.toLocaleString("en-US") + " blanks</b>" +
+    "<p>Checking one filled board means reading through every row, column and box, which comes to <b>" + (3 * k * k).toLocaleString("en-US") + " squares</b>.</p>" +
+    "<p>The number of possible ways to fill in the empty squares is <b>" + total + "</b>.</p>" +
+    "<p class='note'>" + compare[b] + "</p>";
+};
+$("slider").oninput();
+newGame(0);
+robotBoard(2);
+</script>
+</body>
+</html>
