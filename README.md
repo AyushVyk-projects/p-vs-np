@@ -4,4 +4,4 @@ An interactive page that explains the P vs. NP problem using sudoku. You solve b
 
 ## Running it
 
-Open {}, or download the file pnp.html and run it in a browser.
+Open https://ayushvyk-projects.github.io/p-vs-np/, or download the file index.html and run it in a browser.
