@@ -1,9 +1,7 @@
 # The P vs. NP Paradox
 
-This explorable uses sudoku to explain the P vs. NP problem. You solve a few boards of increasing size yourself and then watch a computer attempt them, which shows how much harder it is to solve a puzzle than to check an answer. The page finishes by explaining why the security of your bank account depends on that difference.
-
-It is written in HTML, CSS and JavaScript.
+Banks, crypto wallets and governments keep their secrets safe by relying on P ≠ NP, the idea that some problems are easy to check but hard to solve. Most experts believe it is true, but nobody has been able to prove it. This explorable uses sudoku to explain that paradox, and you can feel the difference between checking and solving for yourself as the boards get bigger.
 
 ## Running it
 
-Open https://ayushvyk-projects.github.io/p-vs-np/, or download the file index.html and run it in a browser.
+The explorable is a single page written in HTML, CSS and JavaScript. You can [open it in your browser](https://ayushvyk-projects.github.io/p-vs-np/), or download index.html and run it on your own computer.
