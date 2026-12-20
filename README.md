@@ -4,4 +4,4 @@ An interactive page that explains the P vs. NP problem using sudoku. You solve b
 
 ## Running it
 
-Download [pnp.html](pnp.html) and open it in a web browser. There is nothing to install.
+Open {}, or download the file pnp.html and run it in a browser.
